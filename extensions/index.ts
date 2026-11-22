@@ -42,11 +42,22 @@ export default function (pi: ExtensionAPI) {
 
   function refresh(ctx: ExtensionContext) {
     const questions = [...pending.values()];
-    const visible = questions.slice(0, 3).map(q => `#${q.id} ${summarize(q.question)}`);
-    const remaining = questions.length - visible.length;
-    ctx.ui.setWidget("ask-pending", questions.length
-      ? ["回答待ち: " + visible.join(" / ") + (remaining ? ` / ほか ${remaining} 件` : ""), "回答: /answer [番号]（省略時は一覧から選択）", "取り下げ: /ask-dismiss <番号>"]
-      : undefined);
+    const latest = questions.pop();
+    if (!latest) {
+      ctx.ui.setWidget("ask-pending", undefined);
+      return;
+    }
+    const lines = [
+      `回答待ち: #${latest.id} ${latest.question}`,
+      ...latest.options.map((option, i) => `  ${i + 1}. ${option}`),
+      `回答 /answer ${latest.id}（自由入力可） · 取り下げ /ask-dismiss ${latest.id}`,
+    ];
+    if (questions.length) {
+      const ids = questions.slice(0, 3).map(q => `#${q.id}`).join("、");
+      const more = questions.length > 3 ? ` ほか ${questions.length - 3} 件` : "";
+      lines.push(`ほかの回答待ち: ${ids}${more} · /answer で一覧`);
+    }
+    ctx.ui.setWidget("ask-pending", lines);
   }
 
   async function withDialog<T>(show: () => Promise<T | undefined>, signal?: AbortSignal, canOpen: () => boolean = () => true): Promise<T | undefined> {

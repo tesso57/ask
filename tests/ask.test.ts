@@ -196,13 +196,17 @@ test('a queued answer does not open after switching sessions', async () => {
   assert.equal(s.notifications.length, noticesBefore);
 });
 
-test('many long pending questions keep the widget compact while retaining every question', async () => {
+test('the widget shows the newest question and all options in full while retaining older questions', async () => {
   const s = setup();
-  for (let i = 0; i < 8; i++) {
-    await s.ask({ question: 'Long question '.repeat(80), options: ['A', 'B'], mode: 'async' });
+  const title = '次の作業を始める前に確認したいことがあります。\nどの方法で進めますか？';
+  const options = Array.from({ length: 6 }, (_, i) => `選択肢${i + 1}。具体的な作業内容を確認してから進める`);
+  for (let i = 1; i <= 8; i++) {
+    await s.ask({ question: title, options, mode: 'async' });
   }
-  assert.ok(s.widget!.length <= 6);
-  assert.ok(s.widget!.every(line => [...line].length <= 120));
+  assert.equal(s.widget![0], `回答待ち: #8 ${title}`);
+  assert.deepEqual(s.widget!.slice(1, 7), options.map((option, i) => `  ${i + 1}. ${option}`));
+  assert.match(s.widget![7], /回答 \/answer 8/);
+  assert.match(s.widget![8], /#1、#2、#3 ほか 4 件/);
   let listed = false;
   let page = 0;
   s.ctx.ui.select = async (_title, choices) => {
@@ -212,9 +216,11 @@ test('many long pending questions keep the widget compact while retaining every 
   };
   await s.command.handler('', s.ctx);
   assert.equal(listed, true);
-  s.ctx.ui.select = async () => '1. A';
+  s.ctx.ui.select = async () => `1. ${options[0]}`;
   await s.command.handler('8', s.ctx);
   assert.equal(s.sent.length, 1);
+  s.acknowledge(0);
+  assert.equal(s.widget![0], `回答待ち: #7 ${title}`);
 });
 
 test('a wrapped delivery is acknowledged by its metadata', async () => {
@@ -246,11 +252,11 @@ test('quoting multiple submitted answers does not acknowledge either question', 
   await s.command.handler('2', s.ctx);
   const message = `Previous context: ${s.sent[0][0]}\nNew answer: ${s.sent[1][0]}`;
   s.handlers.get('message_start')!({ message: { role: 'user', content: [{ type: 'text', text: message }] } }, s.ctx);
-  assert.match(s.widget![0], /#1/);
+  assert.match(s.widget!.at(-1)!, /#1/);
   assert.match(s.widget![0], /#2/);
   s.entries.push({ type: 'message', message: { role: 'user', content: [{ type: 'text', text: message }] } });
   s.handlers.get('session_start')!({}, s.ctx);
-  assert.match(s.widget![0], /#1/);
+  assert.match(s.widget!.at(-1)!, /#1/);
   assert.match(s.widget![0], /#2/);
 });
 
