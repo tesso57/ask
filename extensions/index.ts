@@ -29,7 +29,7 @@ export default function (pi: ExtensionAPI) {
   const pending = new Map<number, Question>();
   const deliveries = new Map<string, Question>();
   const answerDialogs = new Map<Question, Set<AbortController>>();
-  const other = "その他（自由入力）";
+  const other = "Other (type your answer)";
   let dialogTail: Promise<void> = Promise.resolve();
   let branchRevision = 0;
   let branchController = new AbortController();
@@ -48,14 +48,14 @@ export default function (pi: ExtensionAPI) {
       return;
     }
     const lines = [
-      `回答待ち: #${latest.id} ${latest.question}`,
+      `Awaiting answer: #${latest.id} ${latest.question}`,
       ...latest.options.map((option, i) => `  ${i + 1}. ${option}`),
-      `回答 /answer ${latest.id}（自由入力可） · 取り下げ /ask-dismiss ${latest.id}`,
+      `Answer: /answer ${latest.id} (free text welcome) · Dismiss: /ask-dismiss ${latest.id}`,
     ];
     if (questions.length) {
-      const ids = questions.slice(0, 3).map(q => `#${q.id}`).join("、");
-      const more = questions.length > 3 ? ` ほか ${questions.length - 3} 件` : "";
-      lines.push(`ほかの回答待ち: ${ids}${more} · /answer で一覧`);
+      const ids = questions.slice(0, 3).map(q => `#${q.id}`).join(", ");
+      const more = questions.length > 3 ? ` and ${questions.length - 3} more` : "";
+      lines.push(`Other pending questions: ${ids}${more} · /answer to see all`);
     }
     ctx.ui.setWidget("ask-pending", lines);
   }
@@ -106,10 +106,10 @@ export default function (pi: ExtensionAPI) {
         page = Math.min(page, totalPages - 1);
         const pageQuestions = questions.slice(page * pageSize, (page + 1) * pageSize);
         const choices = pageQuestions.map(q => `#${q.id} ${summarize(q.question, 60)}`);
-        const previous = "← 前へ";
-        const next = "次へ →";
+        const previous = "← Previous";
+        const next = "Next →";
         const options = [...choices, ...(page > 0 ? [previous] : []), ...(page + 1 < totalPages ? [next] : [])];
-        const title = totalPages > 1 ? `回答する質問を選択 (${page + 1}/${totalPages})` : "回答する質問を選択";
+        const title = totalPages > 1 ? `Choose a question to answer (${page + 1}/${totalPages})` : "Choose a question to answer";
         const selected = await ctx.ui.select(title, options, { signal });
         if (selected === undefined || signal.aborted || branchRevision !== revision) return undefined;
         if (selected === previous && page > 0) { page--; continue; }
@@ -117,7 +117,7 @@ export default function (pi: ExtensionAPI) {
         const q = pageQuestions[choices.indexOf(selected)];
         if (!q) return undefined;
         if (pending.get(q.id) === q) return q;
-        ctx.ui.notify(`質問 #${q.id} は回答待ちではありません`, "info");
+        ctx.ui.notify(`Question #${q.id} is no longer pending`, "info");
       }
       return undefined;
     }, signal, () => branchRevision === revision);
@@ -127,7 +127,7 @@ export default function (pi: ExtensionAPI) {
     if (ctx.mode === "tui") {
       const answer = await showInlineQuestion(ctx, q, signal);
       if (answer && unsafeControls.test(answer)) {
-        ctx.ui.notify("制御文字を含む回答は送信できません", "warning");
+        ctx.ui.notify("Answers cannot contain control characters", "warning");
         return undefined;
       }
       return answer;
@@ -137,9 +137,9 @@ export default function (pi: ExtensionAPI) {
     const selected = await ctx.ui.select(q.question, [...choices, custom], { signal });
     if (selected === undefined) return undefined;
     if (selected === custom) {
-      const answer = await ctx.ui.input("自由入力", undefined, { signal });
+      const answer = await ctx.ui.input("Type your answer", undefined, { signal });
       if (answer && unsafeControls.test(answer)) {
-        ctx.ui.notify("制御文字を含む回答は送信できません", "warning");
+        ctx.ui.notify("Answers cannot contain control characters", "warning");
         return undefined;
       }
       return answer?.trim() || undefined;
@@ -172,14 +172,14 @@ export default function (pi: ExtensionAPI) {
       pi.appendEntry(entryType, { kind: "question", question: q });
       pending.set(q.id, q);
       refresh(ctx);
-      ctx.ui.notify(`質問 #${q.id}: ${summarize(q.question)} — /answer ${q.id} で回答`, "info");
+      ctx.ui.notify(`Question #${q.id}: ${summarize(q.question)} — use /answer ${q.id} to reply`, "info");
       return { content: [{ type: "text", text: `Question #${q.id} is pending. Continue independent work; do not assume an answer or proceed with work requiring it. The user can answer with /answer ${q.id}.` }], details: { status: "pending", id: q.id } };
     },
   });
 
   function findQuestion(args: string, ctx: ExtensionContext): Question | undefined {
     const q = pending.get(Number(args.trim()));
-    if (!q) ctx.ui.notify(pending.size ? `質問番号を指定してください: ${[...pending.keys()].join(", ")}` : "回答待ちの質問はありません", "warning");
+    if (!q) ctx.ui.notify(pending.size ? `Choose a question number: ${[...pending.keys()].join(", ")}` : "No pending questions", "warning");
     return q;
   }
 
@@ -189,8 +189,8 @@ export default function (pi: ExtensionAPI) {
     if (signal.aborted || pending.get(q.id) !== q) return;
     const attemptId = randomUUID();
     const message = answer === undefined
-      ? `ユーザーは質問 #${q.id}「${q.question}」を取り下げました。未回答であり、選択や承認を意味しません。`
-      : `質問 #${q.id}「${q.question}」への回答: ${answer}`;
+      ? `The user dismissed question #${q.id} “${q.question}”. The question remains unanswered. Dismissal does not indicate a choice or approval.`
+      : `Answer to question #${q.id} “${q.question}”: ${answer}`;
     const receipt = answer === undefined ? {} : { answerDigest: createHash("sha256").update(message).digest("hex") };
     pi.appendEntry(entryType, { kind: "attempt", id: q.id, attemptId, ...receipt } satisfies StoredEntry);
     deliveries.set(attemptId, q);
@@ -215,7 +215,7 @@ export default function (pi: ExtensionAPI) {
       try {
         const answer = await choose(q, ctx, signal, stillPending);
         if (answer === undefined) {
-          if (stillPending()) ctx.ui.notify(`質問 #${q.id} は回答待ちのままです`, "info");
+          if (stillPending()) ctx.ui.notify(`Question #${q.id} is still pending`, "info");
           return;
         }
         if (!stillPending()) return;

@@ -47,7 +47,7 @@ test("v2 pending questions agree with the ordered branch history before and afte
     assert.deepEqual(pending.map(q => q.id), expectedIds);
     const widget = mock.widgets.get("ask-pending");
     const latest = pending.at(-1);
-    assert.equal(widget?.[0], latest && `回答待ち: #${latest.id} ${latest.question}`);
+    assert.equal(widget?.[0], latest && `Awaiting answer: #${latest.id} ${latest.question}`);
     if (pending.length > 1) {
       assert.deepEqual(widget!.at(-1)!.match(/#\d+/g), pending.slice(0, -1).slice(0, 3).map(q => `#${q.id}`));
     }

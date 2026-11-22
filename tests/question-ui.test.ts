@@ -77,7 +77,7 @@ test("control characters are not rendered or turned into an option selection", a
   const s = setup();
   s.component.handleInput!("unsafe\u009dtext");
   assert.ok(!s.component.render(80).join("").includes("\u009d"));
-  assert.ok(s.notifications.some(message => message.includes("制御文字")));
+  assert.ok(s.notifications.some(message => message.includes("control characters")));
   let finished = false;
   void s.result.then(() => { finished = true; });
   s.component.handleInput!("\r");

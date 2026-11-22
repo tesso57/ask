@@ -77,31 +77,31 @@ try:
  c.until(lambda x:x.get('method')=='setWidget' and '#1 Pick one' in str(x.get('widgetLines')))
  c.send({'id':'answer','type':'prompt','message':'/answer'})
  req=c.until(lambda x:x.get('method')=='select')
- assert req['title'] == '回答する質問を選択' and any('#1 Pick one' in option for option in req['options']), req
+ assert req['title'] == 'Choose a question to answer' and any('#1 Pick one' in option for option in req['options']), req
  c.send({'type':'extension_ui_response','id':req['id'],'value':req['options'][0]})
  req=c.until(lambda x:x.get('method')=='select')
  c.send({'type':'extension_ui_response','id':req['id'],'value':'2. B'})
- c.until(lambda x:received_delivery(x, '回答: B'))
+ c.until(lambda x:received_delivery(x, '”: B'))
  c.until(lambda x:x.get('type')=='agent_settled'); c.close()
- assert any(message.get('role') == 'user' and '質問 #1' in json.dumps(message.get('content'), ensure_ascii=False) and 'B' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
+ assert any(message.get('role') == 'user' and 'Answer to question #1' in json.dumps(message.get('content'), ensure_ascii=False) and 'B' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
  c=Client(); c.send({'id':'again','type':'prompt','message':'/answer 1'})
  notice=c.until(lambda x:x.get('method')=='notify')
- assert 'ありません' in notice.get('message',''), notice
+ assert 'No pending questions' in notice.get('message',''), notice
  c.close()
  requests.clear(); hold_followup = True; session = tmp + '/streaming.jsonl'
  c=Client(); c.send({'id':'stream','type':'prompt','message':'hello'})
  assert followup_started.wait(10), 'model follow-up did not start'
  c.send({'id':'answer-stream','type':'prompt','message':'/answer','streamingBehavior':'steer'})
  req=c.until(lambda x:x.get('method')=='select')
- assert req['title'] == '回答する質問を選択', req
+ assert req['title'] == 'Choose a question to answer', req
  c.send({'type':'extension_ui_response','id':req['id'],'value':req['options'][0]})
  req=c.until(lambda x:x.get('method')=='select')
  c.send({'type':'extension_ui_response','id':req['id'],'value':'1. A'})
  c.until(lambda x:x.get('id')=='answer-stream' and x.get('type')=='response' and x.get('success'))
  release_followup.set()
- c.until(lambda x:received_delivery(x, '回答: A'))
+ c.until(lambda x:received_delivery(x, '”: A'))
  c.until(lambda x:x.get('type')=='agent_settled'); c.close()
- assert any(message.get('role') == 'user' and '質問 #1' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
+ assert any(message.get('role') == 'user' and 'Answer to question #1' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
  requests.clear(); hold_followup = False; parallel_case = True; session = tmp + '/parallel.jsonl'
  c=Client(); c.send({'id':'parallel','type':'prompt','message':'hello'})
  c.until(lambda x:x.get('method')=='setWidget' and '#1 Pick one' in str(x.get('widgetLines')))
@@ -111,12 +111,12 @@ try:
  c=Client(); c.send({'id':'dismiss-init','type':'prompt','message':'hello'})
  c.until(lambda x:x.get('type')=='agent_settled')
  c.send({'id':'dismiss','type':'prompt','message':'/ask-dismiss 1'})
- c.until(lambda x:received_delivery(x, '取り下げ'))
+ c.until(lambda x:received_delivery(x, 'dismissed'))
  c.until(lambda x:x.get('type')=='agent_settled'); c.close()
- assert any(message.get('role') == 'user' and '未回答' in json.dumps(message.get('content'), ensure_ascii=False) and '承認' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
+ assert any(message.get('role') == 'user' and 'unanswered' in json.dumps(message.get('content'), ensure_ascii=False) and 'approval' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
  c=Client(); c.send({'id':'dismiss-check','type':'prompt','message':'/answer 1'})
  notice=c.until(lambda x:x.get('method')=='notify')
- assert 'ありません' in notice.get('message',''), notice
+ assert 'No pending questions' in notice.get('message',''), notice
  c.close()
  requests.clear(); invalid_case = True; session = tmp + '/invalid.jsonl'
  c=Client(); c.send({'id':'invalid','type':'prompt','message':'hello'})
@@ -140,7 +140,7 @@ try:
  c.send({'type':'extension_ui_response','id':old_dialog['id'],'value':'1. A'})
  c.send({'id':'state-after-switch','type':'get_state'})
  c.until(lambda x:x.get('type')=='response' and x.get('id')=='state-after-switch' and x.get('success'))
- assert not any(message.get('role') == 'user' and '質問 #1' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
+ assert not any(message.get('role') == 'user' and 'Answer to question #1' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
  c.close()
  for answer_cmd in ('/answer 1', '/answer'):
   requests.clear(); session = tmp + ('/dismiss-picker.jsonl' if answer_cmd == '/answer' else '/dismiss-open.jsonl')
@@ -154,7 +154,7 @@ try:
   c.send({'type':'extension_ui_response','id':old_dialog['id'],'value':'1. A'})
   c.send({'id':'state-after-dismiss','type':'get_state'})
   c.until(lambda x:x.get('type')=='response' and x.get('id')=='state-after-dismiss' and x.get('success'))
-  assert not any(message.get('role') == 'user' and 'への回答:' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
+  assert not any(message.get('role') == 'user' and 'Answer to question #' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
   c.close()
  requests.clear(); many_case = True; session = tmp + '/many.jsonl'
  c=Client(); c.send({'id':'many-init','type':'prompt','message':'hello'})
@@ -163,7 +163,7 @@ try:
  for page in range(3):
   req=c.until(lambda x:x.get('method')=='select')
   assert len(req['options']) <= 7, req
-  selected=next(option for option in req['options'] if ('次へ' in option if page < 2 else option.startswith('#13 ')))
+  selected=next(option for option in req['options'] if ('Next' in option if page < 2 else option.startswith('#13 ')))
   c.send({'type':'extension_ui_response','id':req['id'],'value':selected})
  req=c.until(lambda x:x.get('method')=='select')
  assert req['title'] == 'Question 13?', req
@@ -188,7 +188,7 @@ try:
  assert req['title']=='Question 2?', req
  c.send({'type':'extension_ui_response','id':req['id'],'value':'1. A'})
  c.until(lambda x:x.get('type')=='agent_settled')
- assert any(message.get('role') == 'user' and '#2' in json.dumps(message.get('content'), ensure_ascii=False) and '回答' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
+ assert any(message.get('role') == 'user' and '#2' in json.dumps(message.get('content'), ensure_ascii=False) and 'Answer' in json.dumps(message.get('content'), ensure_ascii=False) for req in requests for message in req.get('messages', [])), requests
  c.close()
  requests.clear(); many_case = False; sync_case = True; session = tmp + '/sync.jsonl'
  c=Client(); c.send({'id':'sync-init','type':'prompt','message':'hello'})

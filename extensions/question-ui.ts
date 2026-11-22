@@ -27,7 +27,7 @@ export async function showInlineQuestion(ctx: ExtensionContext, question: Questi
     editor.onChange = value => {
       if (unsafeControls.test(value)) {
         editor.setText("");
-        ctx.ui.notify("制御文字を含む入力は破棄しました", "warning");
+        ctx.ui.notify("Discarded input containing control characters", "warning");
       }
     };
     editor.onSubmit = value => {
@@ -74,14 +74,14 @@ export async function showInlineQuestion(ctx: ExtensionContext, question: Questi
         lines.push(theme.fg("accent", "─".repeat(w)));
         add(" ", theme.fg("text", question.question));
         lines.push("");
-        for (const [index, option] of [...question.options, "その他（自由入力）"].entries()) {
+        for (const [index, option] of [...question.options, "Other (type your answer)"].entries()) {
           const active = !editing && index === selected;
           add(active ? theme.fg("accent", "> ") : "  ", theme.fg(active ? "accent" : "text", `${index + 1}. ${option}`));
         }
         lines.push("");
-        add(" ", theme.fg("muted", "自由入力：そのまま入力できます"));
+        add(" ", theme.fg("muted", "Type your own answer"));
         lines.push(...editor.render(w));
-        add(" ", theme.fg("dim", editing ? "Enter で送信 · Esc で入力を消す" : "↑↓ で選択 · Enter で決定 · 直接入力もできます"));
+        add(" ", theme.fg("dim", editing ? "Enter to submit · Esc to clear" : "↑↓ to select · Enter to confirm · Or type your own answer"));
         lines.push(theme.fg("accent", "─".repeat(w)));
         return lines.map(line => visibleWidth(line) > w ? truncateToWidth(line, w, "") : line);
       },

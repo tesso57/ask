@@ -15,7 +15,7 @@ function deferred() {
 
 async function runQuestion(mode: "sync" | "async") {
   const dir = await mkdtemp(join(tmpdir(), "pi-ask-fake-"));
-  const mock = createMockPi({ select: ["3. その他（自由入力）"], input: ["custom answer"] });
+  const mock = createMockPi({ select: ["3. Other (type your answer)"], input: ["custom answer"] });
   const fake = createFakeModel([
     { content: [{ type: "toolCall", id: "ask-1", name: "ask_user", arguments: { question: "Choose?", options: ["A", "B"], mode } }] },
     { content: [{ type: "text", text: "continued" }] },
@@ -74,7 +74,7 @@ test("Pi keeps an answer in its source branch when a user-input wrapper delays d
   const manager = SessionManager.inMemory(dir);
   const stateType = "ask-user-state-v1";
   const question = { id: 1, question: "Choose?", options: ["A", "B"] };
-  const answer = "質問 #1「Choose?」への回答: A";
+  const answer = "Answer to question #1 “Choose?”: A";
   const root = manager.appendMessage({ role: "user", content: "Start", timestamp: Date.now() });
   const source = manager.appendCustomEntry(stateType, { kind: "question", question });
   manager.branch(root);
@@ -215,15 +215,15 @@ test("a deferred delivery during Pi settlement cannot send its answer to a sibli
       assert.deepEqual(errors, []);
       assert.equal(fake.requests.length, 1, "the deferred answer must not prompt the model on the sibling branch");
       assert.ok(abortedContext);
-      assert.ok(!abortedContext.includes("への回答: A"));
-      assert.ok(!JSON.stringify(manager.getBranch()).includes("への回答: A"));
+      assert.ok(!abortedContext.includes("”: A"));
+      assert.ok(!JSON.stringify(manager.getBranch()).includes("”: A"));
       assert.match(mock.widgets.get("ask-pending")![0], /#1 Choose/);
       await session.navigateTree(sourceAttempt);
       assert.match(mock.widgets.get("ask-pending")![0], /#1 Choose/);
       await session.prompt("/answer 1");
       await session.waitForIdle();
       assert.equal(fake.requests.length, 2);
-      assert.ok(fake.requests[1].messages.some(message => message.role === "user" && JSON.stringify(message.content).includes("への回答: A")));
+      assert.ok(fake.requests[1].messages.some(message => message.role === "user" && JSON.stringify(message.content).includes("”: A")));
       assert.equal(mock.widgets.has("ask-pending"), false);
     } finally {
       releaseSelection.resolve();

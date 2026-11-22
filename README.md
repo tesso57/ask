@@ -1,41 +1,41 @@
 # pi-ask-user-async
 
-Pi のエージェントが選択肢付きの質問を行う extension です。選択肢に加えて自由入力もできます。回答を待つ同期モードと、独立した作業を続けられる非同期モードを備えています。
+A Pi extension that lets the agent ask multiple-choice questions. Users can select an option or type an answer. Synchronous questions wait for a reply. Asynchronous questions let the agent continue independent work.
 
-## インストール
+## Installation
 
-GitHub から Pi パッケージとしてインストールできます。
+Install the Pi package from GitHub.
 
 ```sh
 pi install git:github.com/tesso57/ask
 ```
 
-ローカルで試す場合は、このディレクトリで次を実行します。
+To try a local checkout, run the following in this directory.
 
 ```sh
 pi -e ./extensions/index.ts
 ```
 
-確認した環境は Pi 1.5.0 です。Pi の extension として動作し、通常のユーザー入力の代わりに自動で起動するものではありません。モデルが `ask_user` ツールを呼ぶと質問が表示されます。
+Tested with Pi 1.5.0. Questions appear when the model calls `ask_user`. Ordinary user input works as usual.
 
-## 使い方
+## Usage
 
-エージェントに、必要なときは選択肢付きで質問するよう伝えてください。端末版 Pi では、選択肢を表示したまま文字を打ち始め、Enter で自由入力を送信できます。入力前は矢印キーと Enter で選択肢を選べます。入力中の Escape は入力を消して選択状態に戻し、もう一度 Escape を押すとキャンセルします。RPC クライアントでは「その他（自由入力）」を選んで入力します。
+Tell the agent when you want it to ask a multiple-choice question. In the terminal, use the arrow keys and Enter to choose an option, or start typing while the options are visible and press Enter to submit. While typing, Escape clears the input and returns to the options. Press Escape again to cancel. In an RPC client, choose **Other (type your answer)**.
 
-- **async**: 質問を回答待ちとして表示し、ツールはすぐに戻ります。エージェントは回答に依存しない作業を続けられます。チャット入力欄の上には、最新の未回答の質問文とすべての選択肢が端末幅に合わせて折り返して表示されます。ユーザーは `/answer 1` のように表示された番号を指定して回答します。番号を省いた `/answer` では、回答待ちの質問を一覧から選べます。質問が多い場合は一覧内の「次へ」「前へ」でページを移動できます。不要になった質問は `/ask-dismiss 1` のように番号を指定して取り下げられます。取り下げは回答や承認として扱われません。実行中の回答は次の機会にエージェントへ伝わり、待機中の回答は新しいターンを開始します。
-- **sync**: 選択または自由入力を待ってからツールが戻ります。回答なしでは進められる作業がない場合に使います。エージェントの停止時には質問画面も閉じます。
+- **async** displays the pending question and returns immediately. The agent can continue work that does not depend on the answer. The widget above the chat input shows the latest question and all its options, wrapped to the terminal width. Use `/answer 1` with the displayed question number, or `/answer` to choose from a list. Use **Next** and **Previous** to change pages. Use `/ask-dismiss 1` to dismiss a question without answering or approving it. If the agent is busy, it receives the answer at the next opportunity. If idle, the answer starts a new turn.
+- **sync** waits for a selection or typed answer. Use it when all remaining work needs the answer. Stopping the agent also closes the question dialog.
 
-Escape または空の自由入力は未回答として扱います。改行・タブ以外の端末制御文字を含む質問や回答は受け付けません。非同期の質問は、Pi が現在のブランチで回答または取り下げを受け付けるまで回答待ちに残ります。Pi が受け付ける前に送信が中断された場合は、同じ `/answer` コマンドで再回答できます。回答と取り下げは Pi のカスタムメッセージとして配送され、モデルには本文がユーザー発言として渡ります。通常のユーザー入力を加工する extension の `input` フックはこの配送経路を通りません。
+Escape and empty input leave a question unanswered. Questions and answers may contain tabs and newlines but no other terminal control characters. An async question remains pending until Pi accepts an answer or dismissal on the current branch. If delivery is interrupted before acceptance, retry with the same `/answer` command. Pi delivers answers and dismissals as custom messages and presents their text to the model as user input. This delivery path bypasses ordinary extension `input` hooks.
 
-非同期の質問はセッション履歴に保存され、再読み込みや再起動後に復元されます。セッションの切り替えや履歴ツリーの移動では、移動先のブランチにある未回答の質問を表示します。`--no-session` では再起動後に復元できません。質問と回答の送信記録は Pi のセッションファイルに保存されます。
+Pi saves async questions and delivery records in the session file and restores pending questions after reload or restart. Switching sessions or navigating the history tree displays pending questions from the selected branch. With `--no-session`, questions cannot be restored after restart.
 
-print/JSON モードなど UI のない環境では、質問できない旨を返します。RPC クライアントでは通知、ウィジェット、コマンド、選択ダイアログへの対応が必要です。セッション切り替えや質問の取り下げ時は、不要になったダイアログの表示をクライアント側でも閉じてください。
+In print/JSON mode or another environment without a UI, the tool reports that it cannot ask. RPC clients need support for notifications, widgets, commands, and selection dialogs. Clients should close obsolete dialogs when a session changes or a question is dismissed.
 
-後で回答が必須になる質問でも、待つ間に進められる作業があれば async を使えます。非同期で独立した作業を続けること、回答が必要な作業を待つことはモデルへの指示に依存します。extension 自体が後続の操作を強制的に制御するものではありません。
+An async question can have a required answer if other work can proceed in the meantime. The model's instructions determine when to continue independent work and when to wait. The extension does not enforce that order.
 
-## 開発
+## Development
 
-開発では `.nvmrc` に記載した Node.js 26.13.0（LTS）を使います。Pi 1.5.0 の実行要件は Node.js 22.19.0 以降で、CI は 26.13.0 と対応下限の 22.19.0 の両方を検証します。
+Development uses Node.js 26.13.0 (LTS) from `.nvmrc`. Pi 1.5.0 requires Node.js 22.19.0 or later. CI tests both 26.13.0 and the 22.19.0 minimum.
 
 ```sh
 nvm install
@@ -47,4 +47,4 @@ npm run check:package
 npm run test:integration
 ```
 
-`npm test` は Pi 本体による extension の読み込みも確認します。`test:integration` は Python 3 とローカル模擬モデルを使い、RPC と端末 UI の質問・回答・取り下げを確認します。端末 UI のテストには Unix 系の疑似端末が必要です。いずれも実際の LLM やユーザーの Pi 設定には接続しません。
+`npm test` also checks that Pi can load the extension. `test:integration` uses Python 3 and a local mock model to exercise questions, answers, and dismissals through RPC and the terminal UI. Terminal tests require a Unix-style pseudo-terminal. Both suites run independently of live LLMs and the user's Pi configuration.

@@ -75,14 +75,14 @@ def exercise(mode, response, expected, *, choose_option=False):
         buffer = b""
         os.write(master, b"hello\r")
         if mode == "async":
-            wait_for("回答待ち: #1".encode())
+            wait_for("Awaiting answer: #1".encode())
             # Inspect only the widget, after the tool call in the transcript.
-            buffer = buffer[buffer.index("回答待ち: #1".encode()):]
-            for text in ("ますか？", "1. 実行結果", "次の作業", "2. 先に候補", "作業に進む", "/answer 1"):
+            buffer = buffer[buffer.index("Awaiting answer: #1".encode()):]
+            for text in ("か？", "1. 実行結果", "次の作業", "2. 先に候補", "作業に進む", "/answer 1"):
                 wait_for(text.encode())
             buffer = b""
             os.write(master, b"/answer 1\r")
-        wait_for("直接入力もできます".encode())
+        wait_for("Type your own answer".encode())
         buffer = b""
         if choose_option:
             os.write(master, b"\x1b[B")

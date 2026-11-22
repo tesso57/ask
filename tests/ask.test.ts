@@ -10,7 +10,7 @@ test('async returns immediately, and delivers a later free-text answer', async (
   const result = await s.ask({ ...question, mode: 'async' });
   assert.deepEqual(result.details, { status: 'pending', id: 1 });
   assert.match(s.widget![0], /#1 Choose\?/);
-  s.selections.push('3. その他（自由入力）'); s.inputs.push('custom answer');
+  s.selections.push('3. Other (type your answer)'); s.inputs.push('custom answer');
   await s.command.handler('1', s.ctx);
   assert.match(s.sent[0][0], /custom answer/);
   const attempt = s.entries.at(-1);
@@ -109,7 +109,7 @@ test('a failed answer delivery leaves the question available for retry', async (
 test('aborting a synchronous free-text input dismisses it', async () => {
   const s = setup();
   const controller = new AbortController();
-  s.selections.push('3. その他（自由入力）');
+  s.selections.push('3. Other (type your answer)');
   let inputStarted!: () => void;
   const ready = new Promise<void>(resolve => { inputStarted = resolve; });
   s.ctx.ui.input = (_title, _placeholder, options) => new Promise<string | undefined>(resolve => {
@@ -203,14 +203,14 @@ test('the widget shows the newest question and all options in full while retaini
   for (let i = 1; i <= 8; i++) {
     await s.ask({ question: title, options, mode: 'async' });
   }
-  assert.equal(s.widget![0], `回答待ち: #8 ${title}`);
+  assert.equal(s.widget![0], `Awaiting answer: #8 ${title}`);
   assert.deepEqual(s.widget!.slice(1, 7), options.map((option, i) => `  ${i + 1}. ${option}`));
-  assert.match(s.widget![7], /回答 \/answer 8/);
-  assert.match(s.widget![8], /#1、#2、#3 ほか 4 件/);
+  assert.match(s.widget![7], /Answer: \/answer 8/);
+  assert.match(s.widget![8], /#1, #2, #3 and 4 more/);
   let listed = false;
   let page = 0;
   s.ctx.ui.select = async (_title, choices) => {
-    if (page++ === 0) return choices.find(choice => choice.includes('次へ'));
+    if (page++ === 0) return choices.find(choice => choice.includes('Next'));
     listed = choices.some(choice => choice.startsWith('#8 '));
     return undefined;
   };
@@ -220,7 +220,7 @@ test('the widget shows the newest question and all options in full while retaini
   await s.command.handler('8', s.ctx);
   assert.equal(s.sent.length, 1);
   s.acknowledge(0);
-  assert.equal(s.widget![0], `回答待ち: #7 ${title}`);
+  assert.equal(s.widget![0], `Awaiting answer: #7 ${title}`);
 });
 
 test('a wrapped delivery is acknowledged by its metadata', async () => {
@@ -292,8 +292,8 @@ test('a user can dismiss a pending question without giving an answer', async () 
   const s = setup();
   await s.ask({ ...question, mode: 'async' });
   await s.dismiss.handler('1', s.ctx);
-  assert.match(s.sent[0][0], /取り下げ/);
-  assert.match(s.sent[0][0], /未回答/);
+  assert.match(s.sent[0][0], /dismissed/);
+  assert.match(s.sent[0][0], /unanswered/);
   assert.match(s.widget![0], /#1/);
   s.acknowledge(0);
   assert.equal(s.widget, undefined);
@@ -356,7 +356,7 @@ test('answer without a number lets the user choose a pending question by title',
   await s.command.handler('', s.ctx);
   assert.equal(dialogs.length, 2);
   assert.equal(dialogs[1].title, 'Four?');
-  assert.match(s.sent[0][0], /#4「Four\?」への回答: B/);
+  assert.match(s.sent[0][0], /#4 “Four\?”: B/);
 });
 
 test('cancelling the pending question picker sends no answer', async () => {
@@ -453,12 +453,12 @@ test('legacy pending questions do not send terminal controls to the UI', async (
 test('free-text answers with terminal controls remain unanswered', async () => {
   const s = setup();
   await s.ask({ ...question, mode: 'async' });
-  s.selections.push('3. その他（自由入力）');
+  s.selections.push('3. Other (type your answer)');
   s.inputs.push('unsafe\u001b]52;c;SGVsbG8=\u0007');
   await s.command.handler('1', s.ctx);
   assert.equal(s.sent.length, 0);
   assert.match(s.widget![0], /#1/);
-  assert.ok(s.notifications.some(([message]) => message.includes('制御文字')));
+  assert.ok(s.notifications.some(([message]) => message.includes('control characters')));
 });
 
 test('branch navigation dismisses an open pending-question dialog', async () => {
@@ -484,7 +484,7 @@ test('branch navigation dismisses an open pending-question dialog', async () => 
 test('branch navigation dismisses an open free-text answer', async () => {
   const s = setup();
   await s.ask({ ...question, mode: 'async' });
-  s.selections.push('3. その他（自由入力）');
+  s.selections.push('3. Other (type your answer)');
   let opened!: () => void;
   const ready = new Promise<void>(resolve => { opened = resolve; });
   s.ctx.ui.input = (_title, _placeholder, options) => new Promise<string | undefined>(resolve => {
@@ -596,9 +596,9 @@ test('the pending question picker pages through long lists', async () => {
   const pages: string[][] = [];
   s.ctx.ui.select = async (_title, choices) => {
     pages.push(choices);
-    if (pages.length === 1) return choices.find(choice => choice.includes('次へ'));
-    if (pages.length === 2) return choices.find(choice => choice.includes('次へ'));
-    if (pages.length === 3) return choices.find(choice => choice.includes('前へ'));
+    if (pages.length === 1) return choices.find(choice => choice.includes('Next'));
+    if (pages.length === 2) return choices.find(choice => choice.includes('Next'));
+    if (pages.length === 3) return choices.find(choice => choice.includes('Previous'));
     if (pages.length === 4) return choices.find(choice => choice.startsWith('#8 '));
     return '1. A';
   };
@@ -607,7 +607,7 @@ test('the pending question picker pages through long lists', async () => {
   assert.ok(pages.slice(0, 4).every(page => page.length <= 7));
   assert.ok(pages[0].some(choice => choice.startsWith('#1 ')));
   assert.ok(pages[2].some(choice => choice.startsWith('#13 ')));
-  assert.match(s.sent[0][0], /#8「Question 8\?」への回答: A/);
+  assert.match(s.sent[0][0], /#8 “Question 8\?”: A/);
 });
 
 test('the picker adjusts when a question is dismissed between pages', async () => {
@@ -617,17 +617,17 @@ test('the picker adjusts when a question is dismissed between pages', async () =
   let dialog = 0;
   s.ctx.ui.select = async (_title, choices) => {
     dialog++;
-    if (dialog === 1) return choices.find(choice => choice.includes('次へ'));
+    if (dialog === 1) return choices.find(choice => choice.includes('Next'));
     if (dialog === 2) {
       s.acknowledge(0);
-      return choices.find(choice => choice.includes('前へ'));
+      return choices.find(choice => choice.includes('Previous'));
     }
     if (dialog === 3) return choices.find(choice => choice.startsWith('#5 '));
     return '1. A';
   };
   await s.command.handler('', s.ctx);
   assert.equal(dialog, 4);
-  assert.match(s.sent[1][0], /#5「Question 5\?」への回答: A/);
+  assert.match(s.sent[1][0], /#5 “Question 5\?”: A/);
 });
 
 test('the picker refreshes when its selected question was dismissed concurrently', async () => {
@@ -647,7 +647,7 @@ test('the picker refreshes when its selected question was dismissed concurrently
   };
   await s.command.handler('', s.ctx);
   assert.equal(dialog, 3);
-  assert.match(s.sent[1][0], /#2「Second\?」への回答: A/);
+  assert.match(s.sent[1][0], /#2 “Second\?”: A/);
 });
 
 test('the pending-question picker closes when its last question is dismissed', async () => {
@@ -670,5 +670,5 @@ test('the pending-question picker closes when its last question is dismissed', a
   let dialog = 0;
   s.ctx.ui.select = async (_title, choices) => dialog++ === 0 ? choices[0] : '1. A';
   await s.command.handler('', s.ctx);
-  assert.match(s.sent[1][0], /#2「New question\?」への回答: A/);
+  assert.match(s.sent[1][0], /#2 “New question\?”: A/);
 });
